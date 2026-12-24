@@ -10,7 +10,15 @@ import {
 const SCOPES = ['https://www.googleapis.com/auth/drive.file'];
 const FOLDER_NAME = 'Gambar-kawin';
 const FILE_PREFIX = 'Gambar-kawin';
-const POLAROID_APP_URL = 'https://walimatul-urus-polaroid.vercel.app/?couple=Qilah+%26+Syamim&date=2027-05-01';
+const TARGET_FOLDER_ID = '17Hc9tGj31nYYWZOl4UX_DK6ROIYH-UkW';
+const TARGET_FOLDER_URL = `https://drive.google.com/drive/folders/${TARGET_FOLDER_ID}`;
+const DRIVE_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbz28huVAmWgcd90-J9WPSXrh-LVXO6KyQu74SNsENyIBSAB4cAONaxmdNKIkMEJFNqO/exec';
+const POLAROID_APP_URL = 'https://walimatul-urus-polaroid.vercel.app/?' + new URLSearchParams({
+  couple: 'Qilah & Syamim',
+  date: '2027-05-01',
+  drive: TARGET_FOLDER_URL,
+  hook: DRIVE_WEBHOOK_URL
+}).toString();
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,description,createdTime,mimeType,webViewLink,appProperties';
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -22,7 +30,7 @@ let provider = null;
 let isSigningIn = false;
 let cachedAccessToken = null;
 let currentUser = null;
-let driveFolderId = null;
+let driveFolderId = TARGET_FOLDER_ID;
 let isCheckingAuth = true;
 let needsAuth = true;
 
@@ -149,17 +157,17 @@ function updateAuthViews() {
   if (driveUserEmail) {
     driveUserEmail.textContent = currentUser?.email || currentUser?.displayName || 'Akaun Google';
   }
-  if (driveFolderLink && driveFolderId && SAFE_DRIVE_ID.test(driveFolderId)) {
-    driveFolderLink.href = `https://drive.google.com/drive/folders/${driveFolderId}`;
+  if (driveFolderLink) {
+    driveFolderLink.href = driveFolderId && SAFE_DRIVE_ID.test(driveFolderId)
+      ? `https://drive.google.com/drive/folders/${driveFolderId}`
+      : TARGET_FOLDER_URL;
     driveFolderLink.style.display = '';
-  } else if (driveFolderLink) {
-    driveFolderLink.style.display = 'none';
   }
 }
 
 function handleUnauthorized(msg) {
   cachedAccessToken = null;
-  driveFolderId = null;
+  driveFolderId = TARGET_FOLDER_ID;
   galleryPhotos = [];
   clearObjectUrls();
   renderGallery();
@@ -241,6 +249,11 @@ async function driveFetch(url, options = {}) {
 }
 
 async function ensureGambarKawinFolder() {
+  if (TARGET_FOLDER_ID && SAFE_DRIVE_ID.test(TARGET_FOLDER_ID)) {
+    driveFolderId = TARGET_FOLDER_ID;
+    updateAuthViews();
+    return TARGET_FOLDER_ID;
+  }
   if (driveFolderId && SAFE_DRIVE_ID.test(driveFolderId)) return driveFolderId;
 
   const query = `mimeType = 'application/vnd.google-apps.folder' and name = '${FOLDER_NAME}' and trashed = false`;
@@ -505,6 +518,9 @@ async function uploadPhotoToDrive(blob, guestName, caption) {
     body: form
   });
   if (!res.ok) {
+    if (res.status === 403 || res.status === 404) {
+      throw new Error(`Folder ${FOLDER_NAME} belum dapat diakses oleh aplikasi ini. Pastikan akaun Google yang sama digunakan atau aktifkan kebenaran baca/tulis folder Drive.`);
+    }
     throw new Error('Gagal memuat naik gambar ke Google Drive.');
   }
   return res.json();
@@ -574,7 +590,7 @@ async function handleGoogleSignOut() {
   }
   cachedAccessToken = null;
   currentUser = null;
-  driveFolderId = null;
+  driveFolderId = TARGET_FOLDER_ID;
   galleryPhotos = [];
   clearObjectUrls();
   renderGallery();
@@ -605,7 +621,7 @@ async function bootstrapDriveGallery() {
       } else if (!isSigningIn) {
         cachedAccessToken = null;
         currentUser = null;
-        driveFolderId = null;
+        driveFolderId = TARGET_FOLDER_ID;
         needsAuth = true;
         isCheckingAuth = false;
         clearObjectUrls();
