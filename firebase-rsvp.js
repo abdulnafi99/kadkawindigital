@@ -42,6 +42,7 @@ let wishes = [];
 let currentWishIdx = 0;
 let wishTimer = null;
 let confirmDeleteAll = false;
+let activeGuestFilter = 'semua';
 let unsubscribeRsvps = null;
 
 function clearLegacyAttendance() {
@@ -108,19 +109,98 @@ async function testConnection() {
   }
 }
 
+function renderPublicGuestList() {
+  const listEl = document.getElementById('publicGuestList');
+  if (!listEl) return;
+
+  const filtered = currentRsvps.filter((item) => {
+    if (activeGuestFilter === 'hadir') return item.status === 'hadir';
+    if (activeGuestFilter === 'tidak') return item.status === 'tidak';
+    return true;
+  });
+
+  listEl.textContent = '';
+
+  if (!filtered.length) {
+    const empty = document.createElement('p');
+    empty.className = 'guest-list-empty';
+    if (activeGuestFilter === 'hadir') {
+      empty.textContent = 'Belum ada tetamu mengesahkan kehadiran.';
+    } else if (activeGuestFilter === 'tidak') {
+      empty.textContent = 'Tiada rekod tetamu tidak dapat hadir.';
+    } else {
+      empty.textContent = 'Belum ada rekod pengesahan kehadiran buat masa ini.';
+    }
+    listEl.appendChild(empty);
+    return;
+  }
+
+  filtered.forEach((item) => {
+    const row = document.createElement('div');
+    row.className = 'guest-list-item';
+
+    const info = document.createElement('div');
+    info.className = 'guest-list-info';
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'guest-list-name';
+    nameEl.textContent = item.name;
+    info.appendChild(nameEl);
+
+    if (item.wish) {
+      const wishEl = document.createElement('div');
+      wishEl.className = 'guest-list-wish';
+      wishEl.textContent = `\u201C${item.wish}\u201D`;
+      info.appendChild(wishEl);
+    }
+
+    const badge = document.createElement('span');
+    badge.className = `guest-status-badge ${item.status === 'hadir' ? 'hadir' : 'tidak'}`;
+    badge.textContent = item.status === 'hadir' ? `Hadir \u2022 ${item.pax} org` : 'Tidak Hadir';
+
+    row.appendChild(info);
+    row.appendChild(badge);
+    listEl.appendChild(row);
+  });
+}
+
 function renderRsvpAndWishes() {
   const guestTotalNum = document.getElementById('guestTotalNum');
   const ucapanQuote = document.getElementById('ucapanQuote');
   const ucapanAuthor = document.getElementById('ucapanAuthor');
   const ucapanDots = document.getElementById('ucapanDots');
 
-  const totalGuests = currentRsvps.reduce((sum, item) => {
-    return item.status === 'hadir' ? sum + (Number(item.pax) || 0) : sum;
-  }, 0);
+  let totalGuests = 0;
+  let hadirResp = 0;
+  let tidakResp = 0;
+  currentRsvps.forEach((item) => {
+    if (item.status === 'hadir') {
+      hadirResp += 1;
+      totalGuests += Number(item.pax) || 0;
+    } else {
+      tidakResp += 1;
+    }
+  });
+  const totalResp = hadirResp + tidakResp;
 
-  if (guestTotalNum) {
-    guestTotalNum.textContent = String(totalGuests);
-  }
+  if (guestTotalNum) guestTotalNum.textContent = String(totalGuests);
+
+  const statUpdates = [
+    ['statHadirPax', String(totalGuests)],
+    ['statHadirResp', `${hadirResp} respon`],
+    ['statTidakCount', String(tidakResp)],
+    ['statTotalResp', String(totalResp)],
+    ['sheetStatHadirPax', String(totalGuests)],
+    ['sheetStatHadirResp', `${hadirResp} respon`],
+    ['sheetStatTidakCount', String(tidakResp)],
+    ['sheetStatTotalResp', String(totalResp)]
+  ];
+  statUpdates.forEach(([id, value]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  });
+
+  renderPublicGuestList();
 
   if (!ucapanQuote || !ucapanAuthor || !ucapanDots) return;
   ucapanDots.textContent = '';
@@ -468,10 +548,35 @@ function bindAdminControls() {
   }
 }
 
+function bindGuestListControls() {
+  const openBtn = document.getElementById('btnOpenGuestList');
+  const filterBtns = document.querySelectorAll('[data-guest-filter]');
+
+  if (openBtn) {
+    openBtn.addEventListener('click', () => {
+      renderPublicGuestList();
+      if (window.ekadUi && typeof window.ekadUi.openSheet === 'function') {
+        window.ekadUi.openSheet('sheetGuestList');
+      }
+    });
+  }
+
+  filterBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeGuestFilter = btn.getAttribute('data-guest-filter') || 'semua';
+      filterBtns.forEach((other) => {
+        other.classList.toggle('active', other === btn);
+      });
+      renderPublicGuestList();
+    });
+  });
+}
+
 async function init() {
   clearLegacyAttendance();
   renderRsvpAndWishes();
   bindRsvpForm();
+  bindGuestListControls();
   bindAdminControls();
 
   try {
