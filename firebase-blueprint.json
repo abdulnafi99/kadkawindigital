@@ -1,0 +1,45 @@
+{
+  "entities": {
+    "Rsvp": {
+      "title": "Rsvp",
+      "description": "Public guest RSVP attendance and wedding wish entry for Walimatul Urus Qilah & Syamim",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Guest display name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["hadir", "tidak"],
+          "description": "Attendance status: hadir (attending) or tidak (not attending)"
+        },
+        "pax": {
+          "type": "integer",
+          "description": "Number of attending guests (1-20 when hadir, 0 when tidak)",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "wish": {
+          "type": "string",
+          "description": "Optional wish message for the couple",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the RSVP was submitted"
+        }
+      },
+      "required": ["name", "status", "pax", "wish", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/rsvps/{rsvpId}": {
+      "schema": { "$ref": "#/entities/Rsvp" },
+      "description": "Collection of wedding guest RSVPs and wishes. Public guests may submit valid RSVPs and read bounded lists to display total attendance count and wish carousel. Only the verified host admin may delete entries."
+    }
+  }
+}

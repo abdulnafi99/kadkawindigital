@@ -6,8 +6,21 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const indexPath = path.join(__dirname, 'index.html');
-const driveGalleryPath = path.join(__dirname, 'drive-gallery.js');
+const firebaseRsvpPath = path.join(__dirname, 'firebase-rsvp.js');
 const firebaseConfigPath = path.join(__dirname, 'firebase-applet-config.json');
+
+function loadPublicFirebaseConfig() {
+  const raw = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf8'));
+  return {
+    apiKey: raw.apiKey,
+    authDomain: raw.authDomain,
+    projectId: raw.projectId,
+    storageBucket: raw.storageBucket,
+    messagingSenderId: raw.messagingSenderId,
+    appId: raw.appId,
+    firestoreDatabaseId: raw.firestoreDatabaseId
+  };
+}
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -19,30 +32,18 @@ app.get(['/', '/index.html'], (_req, res) => {
   res.sendFile(indexPath);
 });
 
-app.get('/drive-gallery.js', (_req, res) => {
+app.get('/firebase-rsvp.js', (_req, res) => {
   res.type('application/javascript; charset=utf-8');
-  res.sendFile(driveGalleryPath);
+  res.sendFile(firebaseRsvpPath);
 });
 
-app.get('/api/auth-config', (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store');
+app.get('/api/firebase-config', (_req, res) => {
   try {
-    const raw = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf8'));
-    const safeConfig = {
-      projectId: raw.projectId || '',
-      appId: raw.appId || '',
-      apiKey: raw.apiKey || '',
-      authDomain: raw.authDomain || '',
-      storageBucket: raw.storageBucket || '',
-      messagingSenderId: raw.messagingSenderId || '',
-      oAuthClientId: raw.oAuthClientId || ''
-    };
-    if (!safeConfig.apiKey || !safeConfig.authDomain || !safeConfig.projectId) {
-      return res.status(500).json({ error: 'Konfigurasi Google Sign-In tidak lengkap.' });
-    }
-    return res.json(safeConfig);
-  } catch {
-    return res.status(500).json({ error: 'Konfigurasi Google Sign-In tidak ditemui.' });
+    res.set('Cache-Control', 'no-store');
+    res.json(loadPublicFirebaseConfig());
+  } catch (err) {
+    console.error('Failed to load Firebase public config:', err);
+    res.status(500).json({ error: 'Firebase configuration unavailable' });
   }
 });
 
