@@ -37,6 +37,8 @@ app.get('/firebase-rsvp.js', (_req, res) => {
   res.sendFile(firebaseRsvpPath);
 });
 
+app.use('/assets/aistudio', express.static(path.join(__dirname, 'public', 'assets', 'aistudio')));
+
 app.get('/api/firebase-config', (_req, res) => {
   try {
     res.set('Cache-Control', 'no-store');

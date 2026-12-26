@@ -28,4 +28,11 @@ for (const fileName of publicFiles) {
   fs.copyFileSync(src, dest);
 }
 
-console.log(`Built Vercel output in dist/: ${publicFiles.join(', ')}`);
+const assetsSrc = path.join(rootDir, 'public', 'assets', 'aistudio');
+if (fs.existsSync(assetsSrc)) {
+  const assetsDest = path.join(distDir, 'assets', 'aistudio');
+  fs.mkdirSync(assetsDest, { recursive: true });
+  fs.cpSync(assetsSrc, assetsDest, { recursive: true });
+}
+
+console.log(`Built Vercel output in dist/: ${publicFiles.join(', ')}, assets/aistudio/`);
